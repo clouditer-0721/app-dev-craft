@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>App Starter (MD3 + AI Era · Continuous Concentric Corners · Spring · 3-Layer)</title>
+<style>
+  /* === MD3 + Google AI Era Tokens + Concentric Continuous Corners === */
+  :root {
+    /* Hardware corner radius (inject via native bridge on mobile; fallback for desktop) */
+    --device-r: 34px;
+    --edge-pad: 12px;
+    --r-edge: max(14px, calc(var(--device-r) - var(--edge-pad)));
+
+    /* One Hue Per Tool (Default: Cobalt -> Electric Cyan) */
+    --hue-a: #1a73e8;
+    --hue-b: #00b8d9;
+    --hue-glow: rgba(26, 115, 232, 0.26);
+    --hue-tint: rgba(0, 184, 217, 0.14);
+    --tool-grad: linear-gradient(135deg, var(--hue-a) 0%, var(--hue-b) 100%);
+    --ai-grad: linear-gradient(135deg, #4285f4 0%, #00c4df 45%, #a142f4 80%, #ff5c8a 100%);
+
+    /* MD3 Tonal Surface Hierarchy */
+    --bg: #f8f9fc;
+    --surface: #ffffff;
+    --surface-low: #f1f4fa;
+    --surface-mid: #e6ecf7;
+    --primary: #1a56c4;
+    --on-primary: #ffffff;
+    --primary-container: #d8e5ff;
+    --on-primary-container: #001b47;
+    --text: #181c22;
+    --text-muted: #5a6373;
+    --outline: rgba(24, 28, 34, 0.12);
+    --error: #ba1a1a;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Google Sans", Roboto, "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+
+  /* Continuous G2-like squircle on every rounded corner + concentric nesting */
+  .g2 { corner-shape: squircle; }
+
+  .ambient-wash {
+    position: fixed; inset: 0 0 auto 0; height: 240px; pointer-events: none; z-index: 0;
+    background: radial-gradient(60% 100% at 50% -20%, var(--hue-tint) 0%, transparent 72%);
+  }
+
+  .appbar {
+    height: 60px; padding: 0 18px; background: rgba(248, 249, 252, 0.86);
+    backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: space-between;
+    position: relative; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .tool-badge {
+    width: 32px; height: 32px; border-radius: 10px; background: var(--tool-grad);
+    box-shadow: 0 4px 12px var(--hue-glow), inset 0 1px 1px rgba(255,255,255,0.45);
+    display: grid; place-items: center;
+  }
+  .appbar-title { font-size: 18px; font-weight: 600; letter-spacing: -0.2px; }
+
+  .stage {
+    position: relative; z-index: 1; height: calc(100% - 60px); overflow: hidden; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* Interactive Canvas (spring/inertia transform ONLY; zero CSS transition) */
+  .canvas-layer {
+    will-change: transform; transform-origin: center center;
+    display: flex; flex-direction: column; gap: 12px; width: min(380px, calc(100vw - 2 * var(--edge-pad)));
+  }
+
+  .tonal-card {
+    --card-r: var(--r-edge);
+    --card-pad: 12px;
+    background: var(--surface-low); border-radius: var(--card-r);
+    padding: var(--card-pad) 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    will-change: transform, opacity;
+  }
+  .card-title { font-size: 15px; font-weight: 500; }
+  /* Concentric child button: innerRadius = max(8px, outerRadius - padding) */
+  .btn-tonal {
+    border: 0; background: var(--surface-mid); color: var(--primary); font-weight: 600;
+    font-size: 13px; padding: 7px 14px; cursor: pointer;
+    border-radius: max(10px, calc(var(--card-r) - var(--card-pad)));
+  }
+  .btn-primary {
+    border: 0; background: var(--tool-grad); color: var(--on-primary); font-weight: 600;
+    font-size: 14px; padding: 10px 20px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 4px 12px var(--hue-glow);
+  }
+
+  .empty-state {
+    text-align: center; padding: 30px 18px; background: var(--surface-low);
+    border-radius: var(--r-edge);
+  }
+  .empty-state p { margin: 0 0 14px; font-size: 14px; color: var(--text-muted); }
+
+  /* Visible Control Fallback for Hidden Gestures (Zoom) */
+  .zoom-controls {
+    --zc-r: var(--r-edge);
+    --zc-pad: 4px;
+    position: fixed; left: var(--edge-pad); bottom: var(--edge-pad); z-index: 30;
+    background: var(--surface); border-radius: var(--zc-r); padding: var(--zc-pad);
+    box-shadow: 0 4px 16px rgba(24, 28, 34, 0.08); display: flex; align-items: center; gap: 2px;
+  }
+  .zoom-controls button {
+    border: 0; background: transparent; width: 36px; height: 36px; font-size: 16px;
+    color: var(--text); cursor: pointer;
+    border-radius: max(8px, calc(var(--zc-r) - var(--zc-pad)));
+  }
+  .zoom-controls button:hover { background: var(--surface-low); }
+  .zoom-controls span { font-size: 12px; min-width: 44px; text-align: center; color: var(--text-muted); font-weight: 500; }
+
+  /* Contextual Action-Only Hint */
+  .action-hint {
+    position: fixed; left: 50%; top: 72px; z-index: 25;
+    background: rgba(24, 28, 34, 0.88); color: #fff; font-size: 12px; font-weight: 500;
+    padding: 6px 14px; border-radius: 999px; pointer-events: none; will-change: transform, opacity;
+  }
+
+  /* MD3 Tonal Squircle FAB (Concentric to screen corner) */
+  .fab {
+    position: fixed; right: var(--edge-pad); bottom: var(--edge-pad); z-index: 30;
+    width: 56px; height: 56px; border-radius: var(--r-edge); border: 0; cursor: pointer;
+    background: var(--primary-container); color: var(--on-primary-container);
+    box-shadow: 0 6px 18px var(--hue-glow); font-size: 26px; line-height: 1;
+    will-change: transform;
+  }
+
+  /* Floating Inset Concentric Rounded Drawer (iOS/Android/Safari Web) */
+  .drawer-scrim {
+    position: fixed; inset: 0; z-index: 35; background: rgba(15, 18, 25, 0.38);
+    opacity: 0; pointer-events: none; will-change: opacity;
+  }
+  .drawer-scrim.open { pointer-events: auto; }
+  .drawer {
+    --drawer-inset: 8px;
+    --drawer-r: max(18px, calc(var(--device-r) - var(--drawer-inset)));
+    position: fixed; left: 50%; bottom: var(--drawer-inset); z-index: 36;
+    width: min(440px, calc(100vw - 2 * var(--drawer-inset)));
+    background: var(--surface); border-radius: var(--drawer-r);
+    padding: 16px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 12px 36px rgba(15, 18, 25, 0.22);
+    will-change: transform; touch-action: none;
+  }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .drawer-title { font-size: 16px; font-weight: 600; }
+  .drawer-close {
+    width: 30px; height: 30px; border-radius: 50%; border: 0; cursor: pointer;
+    background: var(--surface-mid); color: var(--text); font-size: 16px; display: grid; place-items: center;
+  }
+  .drawer-input {
+    width: 100%; border: 1px solid var(--outline); background: var(--surface-low); color: var(--text);
+    border-radius: max(10px, calc(var(--drawer-r) - 16px)); padding: 11px 14px; font: inherit; font-size: 14px; outline: none;
+  }
+  .drawer-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .credits-list { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow-y: auto; }
+  .credit-item {
+    background: var(--surface-low); border-radius: max(10px, calc(var(--drawer-r) - 16px));
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .credit-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .credit-name { font-size: 14px; font-weight: 600; color: var(--text); text-decoration: none; }
+  .credit-name:hover { color: var(--primary); }
+  .credit-badge {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: var(--primary-container); color: var(--on-primary-container);
+  }
+  .credit-desc { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+  .appbar-actions { display: flex; align-items: center; gap: 8px; }
+
+  /* Snackbar (Undo & Short Unique Errors, Concentric to screen corner) */
+  .snackbar {
+    --sn-r: var(--r-edge);
+    --sn-pad: 10px;
+    position: fixed; left: 50%; bottom: var(--edge-pad); z-index: 40;
+    min-width: 288px; max-width: calc(100vw - 2 * var(--edge-pad));
+    background: #242830; color: #fff; border-radius: var(--sn-r);
+    padding: var(--sn-pad) 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    font-size: 13px; will-change: transform, opacity; pointer-events: none;
+  }
+  .snackbar.visible { pointer-events: auto; }
+  .snackbar-action {
+    border: 0; background: transparent; color: #8be9fd; font-weight: 600;
+    cursor: pointer; padding: 4px 8px; font-size: 13px; white-space: nowrap;
+    border-radius: max(6px, calc(var(--sn-r) - var(--sn-pad)));
+  }
+</style>
+</head>
+<body>
+  <div class="ambient-wash"></div>
+
+  <header class="appbar">
+    <div class="brand">
+      <div class="tool-badge g2" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="#fff"/>
+        </svg>
+      </div>
+      <span class="appbar-title">Task Pad</span>
+    </div>
+    <div class="appbar-actions">
+      <button class="btn-tonal g2" id="creditsBtn">致谢</button>
+      <button class="btn-tonal g2" id="exportBtn">导出</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="canvas-layer" id="canvasLayer"></div>
+  </main>
+
+  <div class="action-hint g2" id="actionHint">拖动画布 · 双指或滚轮缩放</div>
+
+  <div class="zoom-controls g2" aria-label="缩放控制">
+    <button class="g2" id="zoomOutBtn" aria-label="缩小">−</button>
+    <span id="zoomLabel">100%</span>
+    <button class="g2" id="zoomInBtn" aria-label="放大">+</button>
+  </div>
+
+  <button class="fab g2" id="addFab" aria-label="新建">+</button>
+
+  <div class="drawer-scrim" id="drawerScrim"></div>
+  <section class="drawer g2" id="drawer" aria-label="新建条目">
+    <div class="drawer-head" id="drawerHandle">
+      <span class="drawer-title" id="drawerTitle">新建条目</span>
+      <button class="drawer-close" id="drawerCloseBtn" aria-label="关闭">×</button>
+    </div>
+    <div id="drawerCreateBody">
+      <input class="drawer-input g2" id="drawerInput" type="text" placeholder="输入内容" autocomplete="off" />
+      <div class="drawer-actions">
+        <button class="btn-tonal g2" id="drawerCancelBtn" type="button">取消</button>
+        <button class="btn-primary g2" id="drawerSaveBtn" type="button">添加</button>
+      </div>
+    </div>
+    <div class="credits-list" id="drawerCreditsBody" hidden>
+      <div class="credit-item g2">
+        <div class="credit-row">
+          <a class="credit-name" href="https://github.com/Kyant0/Shapes" target="_blank" rel="noopener noreferrer">Kyant · Kyant0/Shapes</a>
+          <span class="credit-badge">Apache-2.0</span>
+        </div>
+        <span class="credit-desc">感谢 Kyant 开源的 G2 连续曲率平滑圆角几何库与设计启发。</span>
+      </div>
+      <div class="credit-item g2">
+        <div class="credit-row">
+          <a class="credit-name" href="https://design.google" target="_blank" rel="noopener noreferrer">Google Design</a>
+          <span class="credit-badge">Design System</span>
+        </div>
+        <span class="credit-desc">Material Design 3 色调层级与 Google AI 时代视觉语言参考。</span>
+      </div>
+      <div class="credit-item g2">
+        <div class="credit-row">
+          <span class="credit-name">第三方开源组件预留位</span>
+          <span class="credit-badge">待补充</span>
+        </div>
+        <span class="credit-desc">接入新依赖库、图标集或字体时，请在此补充作者、仓库链接与许可证声明。</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="snackbar g2" id="snackbar" role="status" aria-live="polite">
+    <span id="snackbarText"></span>
+    <button class="snackbar-action g2" id="snackbarAction" hidden></button>
+  </div>
+
+<script type="module">
+/* ============================================================================
+ * LAYER 1: BACKEND / CORE SERVICE
+ * Pure domain logic, persistence & unique error throwing. ZERO DOM / UI access.
+ * ========================================================================== */
+const STORAGE_KEY = 'app_dev_craft_starter_v2';
+const SCHEMA_VERSION = 1;
+
+function createStorageAdapter(driver) {
+  return {
+    load() {
+      const raw = driver.getItem(STORAGE_KEY);
+      if (!raw) return { schemaVersion: SCHEMA_VERSION, items: [], hintsLearned: {} };
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.schemaVersion !== SCHEMA_VERSION) {
+          return { schemaVersion: SCHEMA_VERSION, items: Array.isArray(parsed.items) ? parsed.items : [], hintsLearned: {} };
+        }
+        return parsed;
+      } catch (cause) {
+        throw createAppError('E-STOR-001', { cause: String(cause) });
+      }
+    },
+    save(state) {
+      try {
+        driver.setItem(STORAGE_KEY, JSON.stringify({ ...state, schemaVersion: SCHEMA_VERSION }));
+      } catch (cause) {
+        throw createAppError('E-STOR-002', { cause: String(cause) });
+      }
+    },
+  };
+}
+
+function createCoreService(storageDriver) {
+  const storage = createStorageAdapter(storageDriver);
+  const eventRing = [];
+  let state = storage.load();
+  let lastDeleted = null;
+
+  const recordEvent = (type, meta = {}) => {
+    eventRing.push({ t: Date.now(), type, meta });
+    if (eventRing.length > 20) eventRing.shift();
+  };
+
+  return {
+    getSnapshot() {
+      return { items: state.items.map(x => ({ ...x })), hintsLearned: { ...state.hintsLearned } };
+    },
+    addItem(title) {
+      const clean = String(title || '').trim();
+      if (!clean) throw createAppError('E-ITEM-001');
+      const item = { id: `it_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title: clean };
+      state.items.unshift(item);
+      storage.save(state);
+      recordEvent('item_add');
+      return this.getSnapshot();
+    },
+    deleteItem(id) {
+      const idx = state.items.findIndex(x => x.id === id);
+      if (idx === -1) throw createAppError('E-ITEM-002', { id });
+      const [removed] = state.items.splice(idx, 1);
+      lastDeleted = { item: removed, idx };
+      storage.save(state);
+      recordEvent('item_delete');
+      return this.getSnapshot();
+    },
+    undoDelete() {
+      if (!lastDeleted) throw createAppError('E-ITEM-003');
+      state.items.splice(Math.min(lastDeleted.idx, state.items.length), 0, lastDeleted.item);
+      lastDeleted = null;
+      storage.save(state);
+      recordEvent('item_undo');
+      return this.getSnapshot();
+    },
+    markHintLearned(key) {
+      if (state.hintsLearned[key]) return;
+      state.hintsLearned[key] = true;
+      storage.save(state);
+      recordEvent('hint_learned', { key });
+    },
+    exportJson() {
+      return JSON.stringify({ schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), items: state.items }, null, 2);
+    },
+    buildDiagnosticPayload(err) {
+      const normalized = normalizeError(err);
+      return JSON.stringify({
+        code: normalized.code,
+        appVersion: '0.2.0',
+        time: new Date().toISOString(),
+        context: normalized.context || {},
+        recentEvents: eventRing.slice(-10),
+      });
+    },
+  };
+}
+
+/* ============================================================================
+ * LAYER 2: CONTRACT / ERROR CATALOG / FSM / MOTION CORE
+ * Shared schema & strictly 1-to-1 unique error catalog.
+ * ========================================================================== */
+const ErrorCatalog = Object.freeze({
+  'E-APP-000': { userMessage: '发生未知异常，请重试' },
+  'E-STOR-001': { userMessage: '本地数据损坏，已尝试重置' },
+  'E-STOR-002': { userMessage: '保存失败，请检查存储空间' },
+  'E-ITEM-001': { userMessage: '内容不能为空' },
+  'E-ITEM-002': { userMessage: '条目不存在或已被移除' },
+  'E-ITEM-003': { userMessage: '当前没有可撤销的操作' },
+});
+
+function createAppError(code, context = {}) {
+  const entry = ErrorCatalog[code];
+  const err = new Error(entry ? `${entry.userMessage} (${code})` : `操作失败 (${code})`);
+  err.code = code;
+  err.userMessage = entry ? entry.userMessage : '操作失败';
+  err.context = context;
+  return err;
+}
+
+function normalizeError(err) {
+  if (err && err.code && ErrorCatalog[err.code]) return err;
+  return createAppError('E-APP-000', { raw: String(err) });
+}
+
+const HintState = Object.freeze({ UNSEEN: 'unseen', VISIBLE: 'hint_visible', LEARNED: 'learned' });
+
+class MotionValue {
+  constructor({ position = 0, duration = 0.4, bounce = 0.12, friction = 10, posEps = 0.1, velEps = 0.5, min = -Infinity, max = Infinity } = {}) {
+    this.position = position; this.target = position; this.velocity = 0; this.phase = 'idle';
+    this.omega = (2 * Math.PI) / duration; this.zeta = 1 - bounce; this.friction = friction;
+    this.posEps = posEps; this.velEps = velEps; this.min = min; this.max = max;
+    this._samples = [];
+  }
+  get running() { return this.phase === 'spring' || this.phase === 'inertia'; }
+  clamp(v) { return Math.min(this.max, Math.max(this.min, v)); }
+  setTarget(next, reduced = false) {
+    this.target = this.clamp(next);
+    if (reduced) { this.position = this.target; this.velocity = 0; this.phase = 'idle'; return; }
+    if (this.phase !== 'drag') this.phase = 'spring';
+  }
+  beginDrag(tSec) { this.phase = 'drag'; this._samples = [{ t: tSec, p: this.position }]; }
+  dragTo(nextPos, tSec) {
+    this.position = this.clamp(nextPos);
+    this._samples.push({ t: tSec, p: this.position });
+    while (this._samples.length > 2 && this._samples[0].t < tSec - 0.08) this._samples.shift();
+  }
+  release(tSec, mode = 'inertia', reduced = false) {
+    const last = this._samples[this._samples.length - 1];
+    if (!last || (tSec - last.t) > 0.08 || this._samples.length < 2) {
+      this.velocity = 0;
+    } else {
+      const first = this._samples[0];
+      const dt = last.t - first.t;
+      this.velocity = dt > 0.001 ? (last.p - first.p) / dt : 0;
+    }
+    if (reduced) { this.velocity = 0; this.phase = 'idle'; return; }
+    this.phase = mode;
+  }
+  advance(dtSec) {
+    if (!this.running || !Number.isFinite(dtSec) || dtSec <= 0) return;
+    const rate = this.phase === 'spring' ? this.omega : this.friction;
+    const hMax = Math.min(1 / 120, 0.1 / rate);
+    const dt = Math.min(dtSec, 0.1, hMax * 240);
+    const steps = Math.max(1, Math.min(240, Math.ceil(dt / hMax)));
+    const h = dt / steps;
+    for (let i = 0; i < steps && this.running; i += 1) {
+      const acc = this.phase === 'spring'
+        ? -2 * this.zeta * this.omega * this.velocity - this.omega * this.omega * (this.position - this.target)
+        : -this.friction * this.velocity;
+      this.velocity += acc * h;
+      this.position += this.velocity * h;
+      if (this.position < this.min) { this.position = this.min; if (this.velocity < 0) this.velocity = 0; }
+      if (this.position > this.max) { this.position = this.max; if (this.velocity > 0) this.velocity = 0; }
+      if (this.phase === 'spring' && Math.abs(this.position - this.target) <= this.posEps && Math.abs(this.velocity) <= this.velEps) {
+        this.position = this.target; this.velocity = 0; this.phase = 'idle';
+      } else if (this.phase === 'inertia' && Math.abs(this.velocity) <= this.velEps) {
+        this.velocity = 0; this.phase = 'idle';
+      }
+    }
+  }
+}
+
+const coreService = createCoreService(window.localStorage);
+
+/* ============================================================================
+ * LAYER 3: FRONTEND / UI & SPRING MOTION
+ * Renders MD3 + AI-Era UI, manages contextual hints & motion loop.
+ * ========================================================================== */
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const isReduced = () => reducedMotionQuery.matches;
+
+// Infer physical screen corner radius on iOS Safari via screen dimensions + DPR
+const IPHONE_RADIUS_TABLE = {
+  '375x812@3': 39, '414x896@2': 41.5, '414x896@3': 41.5,
+  '390x844@3': 47.33, '428x926@3': 53.33, '393x852@3': 55,
+  '430x932@3': 55, '402x874@3': 62, '440x956@3': 62,
+};
+function inferDeviceCornerRadius() {
+  const w = Math.min(window.screen.width, window.screen.height);
+  const h = Math.max(window.screen.width, window.screen.height);
+  const dpr = Math.round(window.devicePixelRatio || 1);
+  return IPHONE_RADIUS_TABLE[`${w}x${h}@${dpr}`] || 34;
+}
+function buildContinuousRectPath(w, h, r) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  const s = Math.min(rad * 1.28, w / 2, h / 2); // Smooth G2-like cubic shoulder
+  const k = rad * 0.44;
+  return `path("M ${s},0 L ${w - s},0 C ${w - k},0 ${w},${k} ${w},${s} L ${w},${h - s} C ${w},${h - k} ${w - k},${h} ${w - s},${h} L ${s},${h} C ${k},${h} 0,${h - k} 0,${h - s} L 0,${s} C 0,${k} ${k},0 ${s},0 Z")`;
+}
+function pulseHaptic() {
+  try { navigator.vibrate?.(8); } catch {}
+}
+
+const detectedDeviceR = inferDeviceCornerRadius();
+document.documentElement.style.setProperty('--device-r', `${detectedDeviceR}px`);
+
+const stageEl = document.getElementById('stage');
+const canvasEl = document.getElementById('canvasLayer');
+const hintEl = document.getElementById('actionHint');
+const zoomLabelEl = document.getElementById('zoomLabel');
+const fabEl = document.getElementById('addFab');
+const drawerEl = document.getElementById('drawer');
+const drawerScrimEl = document.getElementById('drawerScrim');
+const drawerTitleEl = document.getElementById('drawerTitle');
+const drawerCreateBodyEl = document.getElementById('drawerCreateBody');
+const drawerCreditsBodyEl = document.getElementById('drawerCreditsBody');
+const drawerInputEl = document.getElementById('drawerInput');
+const snackEl = document.getElementById('snackbar');
+const snackTextEl = document.getElementById('snackbarText');
+const snackActionEl = document.getElementById('snackbarAction');
+
+// Safari continuous SVG clip-path fallback when CSS corner-shape is unsupported
+const supportsSquircle = typeof CSS !== 'undefined' && CSS.supports?.('corner-shape', 'squircle');
+function syncDrawerClipPath() {
+  if (supportsSquircle) return;
+  const rect = drawerEl.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    const r = Math.max(18, detectedDeviceR - 8);
+    drawerEl.style.clipPath = buildContinuousRectPath(rect.width, rect.height, r);
+  }
+}
+new ResizeObserver(syncDrawerClipPath).observe(drawerEl);
+
+const panX = new MotionValue({ position: 0, friction: 10, min: -240, max: 240 });
+const panY = new MotionValue({ position: 0, friction: 10, min: -240, max: 240 });
+const zoom = new MotionValue({ position: 1, duration: 0.36, bounce: 0.1, posEps: 0.001, velEps: 0.005, min: 0.6, max: 2.0 });
+const fabScale = new MotionValue({ position: 1, duration: 0.28, bounce: 0.16, posEps: 0.001, velEps: 0.005 });
+// Native-matched iOS drawer spring (stiffness 400, damping 42 -> omega=20 => duration ~0.314s, bounce=0)
+const drawerY = new MotionValue({ position: 360, duration: 0.314, bounce: 0, min: 0, max: 420 });
+const snackY = new MotionValue({ position: 84, duration: 0.36, bounce: 0.12 });
+const hintOpacity = new MotionValue({ position: 1, duration: 0.32, bounce: 0, posEps: 0.005, velEps: 0.01, min: 0, max: 1 });
+
+const allMotion = [panX, panY, zoom, fabScale, drawerY, snackY, hintOpacity];
+let rafId = 0, lastFrameMs = 0;
+
+function applyTransforms() {
+  canvasEl.style.transform = `translate3d(${panX.position}px, ${panY.position}px, 0) scale(${zoom.position})`;
+  zoomLabelEl.textContent = `${Math.round(zoom.position * 100)}%`;
+  fabEl.style.transform = `scale(${fabScale.position})`;
+  drawerEl.style.transform = `translate3d(-50%, ${drawerY.position}px, 0)`;
+  drawerScrimEl.style.opacity = String(Math.max(0, Math.min(1, 1 - drawerY.position / 360)));
+  snackEl.style.transform = `translate3d(-50%, ${snackY.position}px, 0)`;
+  snackEl.style.opacity = String(Math.max(0, Math.min(1, 1 - snackY.position / 84)));
+  hintEl.style.transform = `translate3d(-50%, ${(1 - hintOpacity.position) * -10}px, 0)`;
+  hintEl.style.opacity = String(hintOpacity.position);
+}
+
+function tick(nowMs) {
+  const dt = lastFrameMs ? (nowMs - lastFrameMs) / 1000 : 0;
+  lastFrameMs = nowMs;
+  let anyRunning = false;
+  for (const mv of allMotion) {
+    mv.advance(dt);
+    if (mv.running) anyRunning = true;
+  }
+  applyTransforms();
+  if (anyRunning) { rafId = requestAnimationFrame(tick); }
+  else { rafId = 0; lastFrameMs = 0; }
+}
+
+function wakeLoop() {
+  if (!rafId) { lastFrameMs = performance.now(); rafId = requestAnimationFrame(tick); }
+}
+
+let hintFsm = coreService.getSnapshot().hintsLearned.canvas ? HintState.LEARNED : HintState.VISIBLE;
+if (hintFsm === HintState.LEARNED) { hintOpacity.position = 0; hintOpacity.target = 0; }
+function markCanvasLearned() {
+  if (hintFsm === HintState.LEARNED) return;
+  hintFsm = HintState.LEARNED;
+  coreService.markHintLearned('canvas');
+  hintOpacity.setTarget(0, isReduced());
+  wakeLoop();
+}
+
+let snackTimer = 0;
+function showSnackbar(text, actionLabel, onAction) {
+  clearTimeout(snackTimer);
+  snackTextEl.textContent = text;
+  if (actionLabel && onAction) {
+    snackActionEl.hidden = false;
+    snackActionEl.textContent = actionLabel;
+    snackActionEl.onclick = () => { onAction(); hideSnackbar(); };
+  } else {
+    snackActionEl.hidden = true;
+    snackActionEl.onclick = null;
+  }
+  snackEl.classList.add('visible');
+  snackY.setTarget(0, isReduced());
+  wakeLoop();
+  snackTimer = setTimeout(hideSnackbar, 5000);
+}
+function hideSnackbar() {
+  clearTimeout(snackTimer);
+  snackEl.classList.remove('visible');
+  snackY.setTarget(84, isReduced());
+  wakeLoop();
+}
+
+function handleError(err) {
+  const normalized = normalizeError(err);
+  showSnackbar(`${normalized.userMessage} (${normalized.code})`, '复制诊断码', () => {
+    navigator.clipboard?.writeText(coreService.buildDiagnosticPayload(normalized)).catch(() => {});
+  });
+}
+
+function renderList(snapshot) {
+  canvasEl.innerHTML = '';
+  if (!snapshot.items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state g2';
+    empty.innerHTML = '<p>还没有条目</p><button class="btn-primary g2" id="emptyAddBtn">添加第一条</button>';
+    canvasEl.appendChild(empty);
+    empty.querySelector('#emptyAddBtn').onclick = addNewItem;
+    return;
+  }
+  for (const item of snapshot.items) {
+    const card = document.createElement('div');
+    card.className = 'tonal-card g2';
+    card.innerHTML = `<span class="card-title"></span><button class="btn-tonal g2">删除</button>`;
+    card.querySelector('.card-title').textContent = item.title;
+    card.querySelector('button').onclick = () => {
+      try {
+        renderList(coreService.deleteItem(item.id));
+        showSnackbar('已删除', '撤销', () => {
+          try { renderList(coreService.undoDelete()); } catch (e) { handleError(e); }
+        });
+      } catch (e) { handleError(e); }
+    };
+    canvasEl.appendChild(card);
+  }
+}
+
+let seq = 1;
+function addNewItem() {
+  try { renderList(coreService.addItem(`待办事项 #${seq++}`)); } catch (e) { handleError(e); }
+}
+
+let dragging = false, dragStartX = 0, dragStartY = 0, originX = 0, originY = 0;
+stageEl.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button')) return;
+  dragging = true;
+  stageEl.setPointerCapture(e.pointerId);
+  dragStartX = e.clientX; dragStartY = e.clientY;
+  originX = panX.position; originY = panY.position;
+  const t = performance.now() / 1000;
+  panX.beginDrag(t); panY.beginDrag(t);
+});
+stageEl.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const t = performance.now() / 1000;
+  panX.dragTo(originX + (e.clientX - dragStartX), t);
+  panY.dragTo(originY + (e.clientY - dragStartY), t);
+  applyTransforms();
+  markCanvasLearned();
+});
+function endDrag(e) {
+  if (!dragging) return;
+  dragging = false;
+  try { stageEl.releasePointerCapture(e.pointerId); } catch {}
+  const t = performance.now() / 1000;
+  panX.release(t, 'inertia', isReduced());
+  panY.release(t, 'inertia', isReduced());
+  wakeLoop();
+}
+stageEl.addEventListener('pointerup', endDrag);
+stageEl.addEventListener('pointercancel', endDrag);
+
+stageEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  zoom.setTarget(zoom.target * (e.deltaY < 0 ? 1.12 : 0.89), isReduced());
+  markCanvasLearned();
+  wakeLoop();
+}, { passive: false });
+
+document.getElementById('zoomInBtn').onclick = () => { zoom.setTarget(zoom.target + 0.15, isReduced()); markCanvasLearned(); wakeLoop(); };
+document.getElementById('zoomOutBtn').onclick = () => { zoom.setTarget(zoom.target - 0.15, isReduced()); markCanvasLearned(); wakeLoop(); };
+
+// Floating Inset Concentric Drawer (Create + Reserved Credits & Licenses)
+let drawerOpen = false, dDrag = false, dStartY = 0, dOrigY = 0;
+function openDrawer(mode = 'create') {
+  const isCredits = mode === 'credits';
+  drawerTitleEl.textContent = isCredits ? '开发致谢与开源许可' : '新建条目';
+  drawerCreateBodyEl.hidden = isCredits;
+  drawerCreditsBodyEl.hidden = !isCredits;
+  drawerOpen = true;
+  drawerScrimEl.classList.add('open');
+  drawerY.setTarget(0, isReduced());
+  pulseHaptic();
+  wakeLoop();
+  syncDrawerClipPath();
+  if (!isCredits) setTimeout(() => drawerInputEl.focus(), 80);
+}
+function closeDrawer() {
+  drawerOpen = false;
+  drawerScrimEl.classList.remove('open');
+  drawerY.setTarget(360, isReduced());
+  wakeLoop();
+}
+
+fabEl.addEventListener('pointerdown', () => { fabScale.setTarget(0.9, isReduced()); wakeLoop(); });
+fabEl.addEventListener('pointerup', () => { fabScale.setTarget(1, isReduced()); wakeLoop(); });
+fabEl.addEventListener('pointercancel', () => { fabScale.setTarget(1, isReduced()); wakeLoop(); });
+fabEl.onclick = () => openDrawer('create');
+document.getElementById('creditsBtn').onclick = () => openDrawer('credits');
+drawerScrimEl.onclick = closeDrawer;
+document.getElementById('drawerCloseBtn').onclick = closeDrawer;
+document.getElementById('drawerCancelBtn').onclick = closeDrawer;
+document.getElementById('drawerSaveBtn').onclick = () => {
+  try {
+    renderList(coreService.addItem(drawerInputEl.value));
+    drawerInputEl.value = '';
+    pulseHaptic();
+    closeDrawer();
+  } catch (e) { handleError(e); }
+};
+drawerEl.addEventListener('pointerdown', (e) => {
+  if (!drawerOpen || e.target.closest('button, input')) return;
+  dDrag = true;
+  drawerEl.setPointerCapture(e.pointerId);
+  dStartY = e.clientY; dOrigY = drawerY.position;
+  drawerY.beginDrag(performance.now() / 1000);
+});
+drawerEl.addEventListener('pointermove', (e) => {
+  if (!dDrag) return;
+  drawerY.dragTo(Math.max(0, dOrigY + (e.clientY - dStartY)), performance.now() / 1000);
+  applyTransforms();
+});
+function endDrawerDrag(e) {
+  if (!dDrag) return;
+  dDrag = false;
+  try { drawerEl.releasePointerCapture(e.pointerId); } catch {}
+  drawerY.release(performance.now() / 1000, 'spring', isReduced());
+  if (drawerY.position > 96 || drawerY.velocity > 360) closeDrawer();
+  else { drawerY.setTarget(0, isReduced()); wakeLoop(); }
+}
+drawerEl.addEventListener('pointerup', endDrawerDrag);
+drawerEl.addEventListener('pointercancel', endDrawerDrag);
+
+document.getElementById('exportBtn').onclick = () => {
+  const blob = new Blob([coreService.exportJson()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'task-pad-backup.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showSnackbar('已导出备份');
+};
+
+renderList(coreService.getSnapshot());
+applyTransforms();
+</script>
+</body>
+</html>
