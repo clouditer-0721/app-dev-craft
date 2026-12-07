@@ -41,12 +41,19 @@ app-dev-craft/
 
 ## 快速安装
 
-### Antigravity
-1. 将 `skills/app-dev-craft/` 复制到 `~/.gemini/config/skills/app-dev-craft/`。
-2. 将 `rules/app-dev-invariants.md` 复制到 `~/.gemini/config/rules/`（或只放进具体项目的 `AGENTS.md`）。
+### 方式一：一句话交给 AI 自动安装（推荐）
 
-### Codex / Claude Code / 其他第三方 Agent
-将 `skills/app-dev-craft/`（含自包含的 `references/spring-motion.md` 与 `references/shapes-and-corners.md`）放入对应 Agent 的 skills 目录，或在项目 `AGENTS.md` / `CLAUDE.md` 中引入 `rules/app-dev-invariants.md` 即可。
+直接复制下面这段话发给你的 AI 编程助手（Antigravity / Codex / Claude Code / Cursor 等）：
+
+```text
+https://github.com/clouditer-0721/app-dev-craft
+帮我安装这个 app-dev-craft skill 与规则，并运行一次校验脚本确认可用
+```
+
+### 方式二：手动安装
+
+- **Antigravity**：将 `skills/app-dev-craft/` 复制到 `~/.gemini/config/skills/app-dev-craft/`，将 `rules/app-dev-invariants.md` 复制到 `~/.gemini/config/rules/`（或放进项目 `AGENTS.md`）。
+- **Codex / Claude Code / 其他第三方 Agent**：将 `skills/app-dev-craft/`（内含自包含的 `references/spring-motion.md` 与 `references/shapes-and-corners.md`）放入对应 Agent 的 skills 目录，并在 `AGENTS.md` / `CLAUDE.md` 中引入 `rules/app-dev-invariants.md`。
 
 ## 运行自动化守卫脚本
 
